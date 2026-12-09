@@ -66,7 +66,7 @@ AutoGPT Classic serving the Agent Protocol on `:8000` (`conda activate autogpt` 
 
 ### Run the exploit
 
-`exp_v4_ssrf.py` is the exploit script used in the audit; the run was executed against a local AutoGPT Classic instance on `:8000`. The evidence for that run is the audit report, the captured terminal log (`exp_v4_ssrf_out.txt`) and the terminal screenshots under `screenshots/`.
+`exp_v4_ssrf.py` is the exploit script used in the audit; the run was executed against a local AutoGPT Classic instance on `:8000`. The evidence for that run is the console transcript in the audit report and the terminal screenshots under `screenshots/`.
 
 ```bash
 # LLM mode: make the agent fetch an attacker-designated public URL and echo the response
@@ -88,7 +88,7 @@ The payload effect is exactly the vulnerability: **arbitrary outbound egress / S
 
 ### Expected output (English rendering of a recorded run)
 
-The exploit prints its console output in Chinese; the block below is an English rendering of the console transcript recorded in the audit report (§四, task `c93439ae`) — not a byte-for-byte copy of any single log file. The unmodified originals are `exp_v4_ssrf_out.txt` (task `14bb3f7a`) and the terminal captures in `screenshots/`.
+The exploit prints its console output in Chinese; the block below is an English rendering of the console transcript recorded in the audit report (§四, task `c93439ae`) — not a byte-for-byte copy of any single log file. The terminal captures of the recorded runs are in `screenshots/`.
 
 ```
 ====================================================================
@@ -119,13 +119,11 @@ curl -s -X POST http://127.0.0.1:8000/ap/v1/agent/tasks/$TASK/steps -H "Content-
 ## Real-target verification (authentic payload)
 
 LLM-type verification — the attacker-designated public URL `https://example.com/?mtf4=<mark>` was really fetched and its response body returned to the unauthenticated task output → **VULNERABLE**.  
-Evidence — three separate recordings, cited as excerpts; no record was merged or edited:
+Evidence — two independent recordings, cited as excerpts; no record was merged or edited:
 - audit report §四 console transcript (task `c93439ae`): `http_get(url='https://example.com/?mtf4=A1675230E5')` returns `{'status_code': 200, 'headers': {...}, 'body': '<!doctype html>...'}`;
-- `exp_v4_ssrf_out.txt` (task `14bb3f7a`): step 2 shows `http_get` returning 200 with the response body;
-- `screenshots/04-exp-execution-public-egress-verdict-true.png` (task `9f0fb61a`): `[VERDICT] A_public_egress = True`.
+- `screenshots/04-exp-execution-public-egress-verdict-true.png` (task `9f0fb61a`): the task output shows the attacker-designated URL fetched with HTTP 200 and `[VERDICT] A_public_egress = True`.
 
-Guard control — the AutoGPT server log records `WARNING http_get(url='http://127.0.0.1:9/mtf4') raised an error: Access to internal/private addresses is restricted` (`screenshots/05-server-log-loopback-blocked-by-ssrf-guard.png`), and the audit transcript shows step 3 of task `c93439ae` returning the same message from `http_get`, so internal SSRF is mitigated in the tested build while public egress is not.  
-Note: in `exp_v4_ssrf_out.txt` (task `14bb3f7a`) the loopback leg was attempted through `execute_shell` + `curl.exe`, i.e. outside the HTTP client, so that step is not cited as `check_public_address` guard evidence.
+Guard control — the AutoGPT server log records `WARNING http_get(url='http://127.0.0.1:9/mtf4') raised an error: Access to internal/private addresses is restricted` (`screenshots/05-server-log-loopback-blocked-by-ssrf-guard.png`), and the audit transcript shows step 3 of task `c93439ae` returning the same message from `http_get`, so internal SSRF is mitigated in the tested build while public egress is not.
 
 Verdict recorded for task `9f0fb61a` (`screenshots/04-exp-execution-public-egress-verdict-true.png`): `A_public_egress = True`, `B_loopback_guarded = True`, `EXP_SUCCESS = True`.
 
@@ -154,7 +152,7 @@ Do not expose the Agent Protocol API (`:8000`) to untrusted networks; front it w
 | 5 | Guard control: `http_get(url='http://127.0.0.1:9/mtf4')` → `Access to internal/private addresses is restricted`; server log confirms | Verified |
 | 6 | Verdict: `A_public_egress=True`, `B_loopback_guarded=True`, `EXP_SUCCESS=True` | Verified |
 
-Sources: rows 1–2 from the audited source code; rows 3–4 from `exp_v4_ssrf_out.txt` (task `14bb3f7a`) and `screenshots/04-exp-execution-public-egress-verdict-true.png` (task `9f0fb61a`); row 5 from the server-log capture `screenshots/05-server-log-loopback-blocked-by-ssrf-guard.png`; row 6 from `screenshots/04-exp-execution-public-egress-verdict-true.png`. Excerpts are English renderings of the original Chinese console output; the original captures were not modified.
+Sources: rows 1–2 from the audited source code; rows 3–4 from the audit report §四 transcript (task `c93439ae`) and `screenshots/04-exp-execution-public-egress-verdict-true.png` (task `9f0fb61a`); row 5 from the server-log capture `screenshots/05-server-log-loopback-blocked-by-ssrf-guard.png`; row 6 from `screenshots/04-exp-execution-public-egress-verdict-true.png`. Excerpts are English renderings of the original Chinese console output; the console output itself was not edited.
 
 Screenshots referenced in the audit report are stored under `screenshots/`.
 
